@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ستار بلاست - حسابات الموردين</title>
+
+    <!-- إعدادات التثبيت كـ PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#007bff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ستار بلاست">
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; padding: 10px; font-size: 14px; }
+        .app-container { max-width: 550px; margin: 0 auto; background: #fff; padding: 15px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        
+        header { text-align: center; border-bottom: 2px solid #007bff; padding-bottom: 10px; margin-bottom: 15px; }
+        header h1 { color: #007bff; font-size: 20px; }
+        header p { color: #555; font-size: 12px; margin-top: 4px; }
+        
+        .vendor-section { background: #e7f1ff; padding: 12px; border-radius: 6px; margin-bottom: 15px; }
+        .form-group { margin-bottom: 10px; }
+        label { display: block; margin-bottom: 4px; font-weight: bold; color: #333; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; }
+        .whatsapp-btn { background-color: #25d366; color: white; border: none; padding: 8px 12px; border-radius: 5px; text-decoration: none; font-size: 13px; font-weight: bold; text-align: center; display: inline-block; margin-top: 8px; }
+
+        .inline-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        button { padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 14px; transition: opacity 0.2s; }
+        button:hover { opacity: 0.85; }
+        .btn-add { background-color: #28a745; color: white; }
+        .btn-pay { background-color: #007bff; color: white; }
+        .btn-backup { background-color: #17a2b8; color: white; grid-column: span 2; }
+
+        .balance-box { background: #343a40; color: white; padding: 15px; border-radius: 8px; text-align: center; margin: 20px 0; }
+        .balance-box span { font-size: 22px; font-weight: bold; color: #28a745; display: block; margin-top: 5px; }
+
+        .search-box { margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; display: flex; gap: 10px; }
+
+        .table-container { overflow-x: auto; margin-top: 15px; }
+        table { width: 100%; border-collapse: collapse; font-size: 10px; }
+        th, td { border: 1px solid #dee2e6; padding: 6px; text-align: center; }
+        th { background-color: #f8f9fa; color: #495057; }
+        .col-num { width: 30px; }
+        .debit { color: #dc3545; font-weight: bold; }
+        .credit { color: #28a745; font-weight: bold; }
+        
+        .action-btns { display: flex; gap: 4px; justify-content: center; }
+        .btn-edit { background-color: #ffc107; color: #333; padding: 4px 8px; font-size: 11px; }
+        .btn-delete { background-color: #dc3545; color: white; padding: 4px 8px; font-size: 11px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>ستار بلاست لصناعات التعبئة والتغليف</h1>
+        <p>م/ محمود خفاجه • إيتاي البارود - البحيرة • 01013613583 / 01013004966</p>
+    </header>
+
+    <div class="vendor-section">
+        <div class="form-group">
+            <label>اختر المورد</label>
+            <select id="vendorSelect" onchange="loadVendorData()"></select>
+        </div>
+        <div class="form-group" style="margin-top:10px;">
+            <label>إضافة مورد جديد</label>
+            <div style="display:flex; flex-direction:column; gap:5px;">
+                <input type="text" id="newVendorName" placeholder="اسم المورد...">
+                <input type="text" id="newVendorPhone" placeholder="رقم الهاتف...">
+                <button onclick="addVendor()" style="background:#555; color:#fff; padding: 10px; border: none; border-radius: 5px;">إضافة المورد</button>
+            </div>
+        </div>
+        <div id="vendorPhoneArea" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="form-group">
+        <label>رقم الفاتورة</label>
+        <input type="text" id="invoiceNumber" placeholder="أدخل رقم الفاتورة...">
+    </div>
+
+    <div class="form-group">
+        <label>التاريخ</label>
+        <input type="date" id="date">
+    </div>
+
+    <div class="form-group">
+        <label>الصنف</label>
+        <input type="text" id="item" placeholder="مثال: حبيبات بولي إيثيلين...">
+    </div>
+
+    <div class="inline-inputs">
+        <div class="form-group">
+            <label>الكمية (كجم)</label>
+            <input type="number" id="quantity" oninput="calculateTotal()" placeholder="0">
+        </div>
+        <div class="form-group">
+            <label>السعر (ج.م)</label>
+            <input type="number" id="price" oninput="calculateTotal()" placeholder="0">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>إجمالي الفاتورة</label>
+        <input type="number" id="total" readonly style="background-color: #e9ecef; font-weight: bold;">
+    </div>
+
+    <div class="btn-group">
+        <button class="btn-add" onclick="addTransaction('invoice')">تسجيل فاتورة</button>
+        <button class="btn-pay" onclick="recordPayment()">تسجيل دفعة</button>
+        <button class="btn-backup" onclick="exportBackup()">نسخ احتياطي (JSON)</button>
+    </div>
+
+    <div class="balance-box">
+        الرصيد التراكمي للمورد
+        <span id="cumulativeBalance">0 ج.م</span>
+    </div>
+
+    <h3>كشف الحساب</h3>
+    
+    <div class="search-box">
+        <input type="text" id="searchInput" oninput="renderTable()" placeholder="ابحث برقم الفاتورة أو الصنف...">
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th class="col-num">م</th>
+                    <th>رقم فـ</th>
+                    <th>التاريخ</th>
+                    <th>الصنف</th>
+                    <th>الكمية</th>
+                    <th>السعر</th>
+                    <th>مدين</th>
+                    <th>دائن</th>
+                    <th>الرصيد</th>
+                    <th>التحكم</th>
+                </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function getSuppliersData() {
+        const data = localStorage.getItem('starplast_suppliers');
+        return data ? JSON.parse(data) : {
+            "افتراضي": { phone: "01000000000", transactions: [] }
+        };
+    }
+
+    function saveSuppliersData(data) {
+        localStorage.setItem('starplast_suppliers', JSON.stringify(data));
+    }
+
+    let currentVendor = Object.keys(getSuppliersData())[0];
+
+    document.getElementById('date').valueAsDate = new Date();
+
+    function init() {
+        populateVendorSelect();
+        loadVendorData();
+    }
+
+    function populateVendorSelect() {
+        const suppliersData = getSuppliersData();
+        const select = document.getElementById('vendorSelect');
+        select.innerHTML = '';
+        
+        Object.keys(suppliersData).forEach(vendor => {
+            const option = document.createElement('option');
+            option.value = vendor;
+            option.textContent = vendor;
+            if (vendor === currentVendor) option.selected = true;
+            select.appendChild(option);
+        });
+    }
+
+    function addVendor() {
+        const name = document.getElementById('newVendorName').value.trim();
+        const phone = document.getElementById('newVendorPhone').value.trim() || "01000000000";
+        
+        if (!name) {
+            alert('يرجى إدخال اسم المورد');
+            return;
+        }
+        
+        const suppliersData = getSuppliersData();
+        if (suppliersData[name]) {
+            alert('المورد موجود بالفعل');
+            return;
+        }
+        
+        suppliersData[name] = { phone: phone, transactions: [] };
+        currentVendor = name;
+        
+        saveSuppliersData(suppliersData);
+        populateVendorSelect();
+        loadVendorData();
+        
+        document.getElementById('newVendorName').value = '';
+        document.getElementById('newVendorPhone').value = '';
+    }
+
+    function loadVendorData() {
+        currentVendor = document.getElementById('vendorSelect').value;
+        const suppliersData = getSuppliersData();
+        const vendorInfo = suppliersData[currentVendor];
+        
+        if (vendorInfo) {
+            const cleanPhone = vendorInfo.phone.replace(/\D/g, '');
+            const waPhone = cleanPhone.startsWith('2') ? cleanPhone : '2' + cleanPhone;
+            const phoneArea = document.getElementById('vendorPhoneArea');
+            phoneArea.innerHTML = `
+                <span><strong>الهاتف:</strong> ${vendorInfo.phone}</span><br>
+                <a href="https://wa.me/${waPhone}" target="_blank" class="whatsapp-btn">إرسال واتساب للمورد</a>
+            `;
+        }
+        renderTable();
+    }
+
+    function calculateTotal() {
+        const qty = parseFloat(document.getElementById('quantity').value) || 0;
+        const price = parseFloat(document.getElementById('price').value) || 0;
+        document.getElementById('total').value = qty * price;
+    }
+
+    function addTransaction(type) {
+        const invNum = document.getElementById('invoiceNumber').value.trim() || '-';
+        const date = document.getElementById('date').value;
+        const item = document.getElementById('item').value;
+        const qty = parseFloat(document.getElementById('quantity').value) || 0;
+        const price = parseFloat(document.getElementById('price').value) || 0;
+        const total = parseFloat(document.getElementById('total').value) || 0;
+
+        if (!date || !item) {
+            alert('يرجى إدخال التاريخ والصنف');
+            return;
+        }
+
+        const suppliersData = getSuppliersData();
+        if (!suppliersData[currentVendor]) {
+            suppliersData[currentVendor] = { phone: "01000000000", transactions: [] };
+        }
+
+        suppliersData[currentVendor].transactions.push({ 
+            invNum, date, item, 
+            qty: qty > 0 ? qty : '-', 
+            price: price > 0 ? price : '-', 
+            purchase: total, 
+            payment: 0 
+        });
+
+        saveSuppliersData(suppliersData);
+        resetForm();
+        renderTable();
+    }
+
+    function recordPayment() {
+        const invNum = document.getElementById('invoiceNumber').value.trim() || '-';
+        const date = document.getElementById('date').value;
+        const paymentAmount = parseFloat(prompt("أدخل المبلغ المسدد للمورد:"));
+        
+        if (isNaN(paymentAmount) || paymentAmount <= 0) return;
+
+        const suppliersData = getSuppliersData();
+        if (!suppliersData[currentVendor]) {
+            suppliersData[currentVendor] = { phone: "01000000000", transactions: [] };
+        }
+
+        suppliersData[currentVendor].transactions.push({ 
+            invNum, date, item: 'دفعة نقدية', 
+            qty: '-', price: '-', 
+            purchase: 0, 
+            payment: paymentAmount 
+        });
+
+        saveSuppliersData(suppliersData);
+        renderTable();
+    }
+
+    function deleteTransaction(index) {
+        if (!confirm('هل أنت متأكد من حذف هذا السجل؟')) return;
+        
+        const suppliersData = getSuppliersData();
+        suppliersData[currentVendor].transactions.splice(index, 1);
+        
+        saveSuppliersData(suppliersData);
+        renderTable();
+    }
+
+    function editTransaction(index) {
+        const suppliersData = getSuppliersData();
+        const tx = suppliersData[currentVendor].transactions[index];
+        
+        const newDate = prompt("تعديل التاريخ:", tx.date);
+        const newItem = prompt("تعديل الصنف:", tx.item);
+        const isPayment = tx.payment > 0;
+        
+        let newQty = tx.qty;
+        let newPrice = tx.price;
+        let newPurchase = 0;
+        let newPayment = 0;
+
+        if (isPayment) {
+            newPayment = parseFloat(prompt("تعديل المبلغ المسدد:", tx.payment)) || 0;
+        } else {
+            newQty = parseFloat(prompt("تعديل الكمية:", tx.qty === '-' ? 0 : tx.qty)) || 0;
+            newPrice = parseFloat(prompt("تعديل السعر:", tx.price === '-' ? 0 : tx.price)) || 0;
+            newPurchase = newQty * newPrice;
+        }
+
+        if (!newDate || !newItem) return;
+
+        suppliersData[currentVendor].transactions[index] = {
+            ...tx,
+            date: newDate,
+            item: newItem,
+            qty: isPayment ? '-' : (newQty > 0 ? newQty : '-'),
+            price: isPayment ? '-' : (newPrice > 0 ? newPrice : '-'),
+            purchase: newPurchase,
+            payment: newPayment
+        };
+
+        saveSuppliersData(suppliersData);
+        renderTable();
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('ledgerBody');
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        tbody.innerHTML = '';
+        
+        let runningBalance = 0;
+        const suppliersData = getSuppliersData();
+        const vendorData = suppliersData[currentVendor];
+
+        if (vendorData && vendorData.transactions) {
+            vendorData.transactions.forEach((tx, index) => {
+                if (tx.purchase > 0) runningBalance += tx.purchase;
+                if (tx.payment > 0) runningBalance -= tx.payment;
+                
+                if (searchTerm && !tx.invNum.toLowerCase().includes(searchTerm) && !tx.item.toLowerCase().includes(searchTerm)) {
+                    return;
+                }
+
+                const row = `<tr>
+                    <td class="col-num">${index + 1}</td>
+                    <td>${tx.invNum}</td>
+                    <td>${tx.date}</td>
+                    <td>${tx.item}</td>
+                    <td>${tx.qty}</td>
+                    <td>${tx.price !== '-' ? tx.price + ' ج.م' : '-'}</td>
+                    <td class="debit">${tx.purchase > 0 ? tx.purchase + ' ج.م' : '-'}</td>
+                    <td class="credit">${tx.payment > 0 ? tx.payment + ' ج.م' : '-'}</td>
+                    <td style="font-weight:bold;">${runningBalance} ج.م</td>
+                    <td>
+                        <div class="action-btns">
+                            <button class="btn-edit" onclick="editTransaction(${index})">تعديل</button>
+                            <button class="btn-delete" onclick="deleteTransaction(${index})">حذف</button>
+                        </div>
+                    </td>
+                </tr>`;
+                tbody.innerHTML += row;
+            });
+        }
+
+        document.getElementById('cumulativeBalance').innerText = runningBalance.toLocaleString() + ' ج.م';
+    }
+
+    function resetForm() {
+        document.getElementById('invoiceNumber').value = '';
+        document.getElementById('item').value = '';
+        document.getElementById('quantity').value = '';
+        document.getElementById('price').value = '';
+        document.getElementById('total').value = '';
+    }
+
+    function exportBackup() {
+        const suppliersData = getSuppliersData();
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(suppliersData));
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute("href", dataStr);
+        downloadAnchor.setAttribute("download", "starplast_all_suppliers_backup.json");
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+    }
+
+    init();
+</script>
+
+</body>
+</html>
