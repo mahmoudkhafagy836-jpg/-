@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>برنامج حسابات ستار بلاست</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f7f6; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        h1, h2 { text-align: center; color: #333; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        .actions { margin-top: 15px; display: flex; gap: 10px; }
+        button { flex: 1; padding: 10px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-add { background-color: #28a745; color: white; }
+        .btn-pay { background-color: #007bff; color: white; }
+        .btn-backup { background-color: #17a2b8; color: white; }
+        .btn-wa { background-color: #25d366; color: white; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background-color: #343a40; color: white; }
+        .balance-box { margin-top: 20px; padding: 15px; background: #e9ecef; border-radius: 4px; text-align: center; font-size: 1.25em; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>مصنع ستار بلاست - حسابات الموردين</h1>
+    
+    <div class="form-group">
+        <label>اسم المورد</label>
+        <input type="text" id="vendorName" placeholder="أدخل اسم المورد...">
+    </div>
+    
+    <div class="form-group">
+        <label>التاريخ</label>
+        <input type="date" id="date">
+    </div>
+
+    <div class="form-group">
+        <label>الصنف</label>
+        <input type="text" id="item" placeholder="مثال: حبيبات بلاستيك...">
+    </div>
+
+    <div style="display: flex; gap: 10px;">
+        <div class="form-group" style="flex: 1;">
+            <label>الكمية (كيلو)</label>
+            <input type="number" id="quantity" oninput="calculateTotal()" placeholder="0">
+        </div>
+        <div class="form-group" style="flex: 1;">
+            <label>السعر (جنيه)</label>
+            <input type="number" id="price" oninput="calculateTotal()" placeholder="0">
+        </div>
+        <div class="form-group" style="flex: 1;">
+            <label>إجمالي الفاتورة</label>
+            <input type="number" id="total" readonly>
+        </div>
+    </div>
+
+    <div class="actions">
+        <button class="btn-add" onclick="addTransaction('invoice')">تسجيل فاتورة</button>
+        <button class="btn-pay" onclick="addTransaction('payment')">تسجيل دفعة مسددة</button>
+        <button class="btn-backup" onclick="exportBackup()">نسخ احتياطي (JSON)</button>
+        <button class="btn-wa" onclick="sendWhatsApp()">إرسال واتساب</button>
+    </div>
+
+    <div class="balance-box">
+        الرصيد التراكمي للمورد: <span id="cumulativeBalance">0</span> جنيه
+    </div>
+
+    <h2>جدول حركة الحساب</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>المسلسل</th>
+                <th>التاريخ</th>
+                <th>الصنف</th>
+                <th>كمية (كجم)</th>
+                <th>سعر الوحدة</th>
+                <th>مدين (مشتريات)</th>
+                <th>دائن (مدفوعات)</th>
+                <th>الرصيد</th>
+            </tr>
+        </thead>
+        <tbody id="ledgerBody"></tbody>
+    </table>
+</div>
+
+<script>
+    let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+    let currentBalance = 0;
+
+    function calculateTotal() {
+        const qty = parseFloat(document.getElementById('quantity').value) || 0;
+        const price = parseFloat(document.getElementById('price').value) || 0;
+        document.getElementById('total').value = qty * price;
+    }
+
+    function addTransaction(type) {
+        const date = document.getElementById('date').value;
+        const item = document.getElementById('item').value;
+        const qty = parseFloat(document.getElementById('quantity').value) || 0;
+        const price = parseFloat(document.getElementById('price').value) || 0;
+        const total = parseFloat(document.getElementById('total').value) || 0;
+
+        if (!date || !item) {
+            alert('يرجى إدخال التاريخ والصنف');
+            return;
+        }
+
+        if (type === 'invoice') {
+            currentBalance += total;
+            transactions.push({ date, item, qty, price, purchase: total, payment: 0, balance: currentBalance });
+        } else if (type === 'payment') {
+            const paymentAmount = parseFloat(prompt("أدخل المبلغ المسدد:"));
+            if (isNaN(paymentAmount) || paymentAmount <= 0) return;
+            currentBalance -= paymentAmount;
+            transactions.push({ date, item: 'دفعة نقدية', qty: 0, price: 0, purchase: 0, payment: paymentAmount, balance: currentBalance });
+        }
+
+        localStorage.setItem('transactions', JSON.stringify(transactions));
+        renderTable();
+        
+        // إعادة تعيين الخانات
+        document.getElementById('item').value = '';
+        document.getElementById('quantity').value = '';
+        document.getElementById('price').value = '';
+        document.getElementById('total').value = '';
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('ledgerBody');
+        tbody.innerHTML = '';
+        currentBalance = 0;
+
+        transactions.forEach((tx, index) => {
+            if (tx.purchase > 0) currentBalance += tx.purchase;
+            if (tx.payment > 0) currentBalance -= tx.payment;
+            tx.balance = currentBalance;
+
+            const row = `<tr>
+                <td>${index + 1}</td>
+                <td>${tx.date}</td>
+                <td>${tx.item}</td>
+                <td>${tx.qty || '-'}</td>
+                <td>${tx.price ? tx.price + ' ج.م' : '-'}</td>
+                <td style="color:red;">${tx.purchase > 0 ? tx.purchase + ' ج.م' : '-'}</td>
+                <td style="color:green;">${tx.payment > 0 ? tx.payment + ' ج.م' : '-'}</td>
+                <td>${tx.balance} ج.م</td>
+            </tr>`;
+            tbody.innerHTML += row;
+        });
+
+        document.getElementById('cumulativeBalance').innerText = currentBalance;
+    }
+
+    function exportBackup() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(transactions));
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute("href", dataStr);
+        downloadAnchor.setAttribute("download", "factory_backup.json");
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+    }
+
+    function sendWhatsApp() {
+        const phone = prompt("أدخل رقم تليفون المورد (مثال: 966501234567+):");
+        if (!phone) return;
+        const msg = `مرحباً، رصيدك الحالي لدينا في مصنع ستار بلاست هو: ${currentBalance} جنيه.`;
+        window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    // تحميل البيانات عند فتح الصفحة
+    renderTable();
+</script>
+
+</body>
+</html>
